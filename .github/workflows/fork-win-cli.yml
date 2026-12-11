@@ -23,6 +23,14 @@ jobs:
 
       - uses: actions-rust-lang/setup-rust-toolchain@v1
 
+      # wb-switch-server 用 rust-embed 把前端产物编进二进制（folder = "../../dist/"），
+      # 缺 dist 时 cargo build 直接失败。上游 build.yml 同样先跑前端构建。
+      - name: Build frontend
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+
       - name: Build CLI
         shell: bash
         run: cargo build -p wb-switch-server --release --locked
