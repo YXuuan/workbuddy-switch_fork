@@ -1,4 +1,5 @@
 name: fork-win-cli
+# 2026-12-12：重触发构建（历史 run 被清空后重建产物）。
 
 # 本 fork 专属：只产出 Windows CLI / webui 二进制，用于替换 npm 包装内的
 # wb-switch-win32-x64.exe。不签名、不发 Release、不 publish npm，因此不依赖
