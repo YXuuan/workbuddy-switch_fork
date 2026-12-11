@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 
 use crate::modules::account;
 use crate::modules::auth_file;
+use crate::modules::personalization;
 use crate::modules::process::{close_workbuddy, launch_workbuddy};
 use crate::modules::session::{self, SessionPaths, SyncSelection};
 use crate::modules::session_link::{
@@ -270,6 +271,26 @@ pub fn switch_account(
         copy_report = copy;
         sync_report = sync;
     }
+    // 账号级「给 WorkBuddy 的指令」（app-config.json 的 personalization 段）在客户端
+    // 侧是设备级单文件，不搬迁就会把上一个账号的指令带给下一个账号。必须落在关闭
+    // 客户端之后：客户端退出时会回写该文件，提前写会被覆盖。restart=false 未关客户端，
+    // 因此跳过并如实报告，不静默当作已同步。
+    let personalization_report = if restart {
+        progress("正在切换账号个性化配置…");
+        let from_uid = auth_file::read_auth_file(variant)
+            .and_then(|root| root.get("account").cloned())
+            .and_then(|account| account::get_str(&account, "uid"));
+        let to_uid = account::get_str(&acc, "uid").unwrap_or_default();
+        match personalization::swap_for_switch(variant, from_uid.as_deref(), &to_uid) {
+            Ok(report) => report,
+            // 个性化配置失败不阻断登录切换（账号仍要能切过去），但必须把原因带回前端，
+            // 不能报告成已同步——否则下一次对话继续沿用上一个账号的指令。
+            Err(error) => json!({ "ok": false, "error": error }),
+        }
+    } else {
+        json!({ "ok": false, "skipped": "restart=false：客户端未关闭，写入会被退出回写覆盖" })
+    };
+
     progress("正在写入认证文件…");
     auth_file::write_account_to_auth_file(&acc, variant)?;
     if restart {
@@ -296,6 +317,7 @@ pub fn switch_account(
     if let Some(r) = recovery_report {
         result["sessionRecovery"] = r;
     }
+    result["personalization"] = personalization_report;
     Ok(result)
 }
 
