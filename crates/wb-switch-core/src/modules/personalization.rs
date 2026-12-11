@@ -265,7 +265,7 @@ pub fn swap_at(
         "ok": true,
         "from": from_uid,
         "to": to_uid,
-        "stashed": stashed.as_ref().map(|section| prompt_chars(section)),
+        "stashed": stashed.as_ref().map(prompt_chars),
         "applied": !outcome.cleared,
         "cleared": outcome.cleared,
         "customPromptChars": prompt_chars(&outcome.section),

@@ -1,0 +1,40 @@
+name: fork-win-cli
+
+# 本 fork 专属：只产出 Windows CLI / webui 二进制，用于替换 npm 包装内的
+# wb-switch-win32-x64.exe。不签名、不发 Release、不 publish npm，因此不依赖
+# 上游仓库的 TAURI_SIGNING_PRIVATE_KEY 与 NPM_TOKEN（fork 没有这些 secrets，
+# 跑 build.yml 的桌面 App 步骤必失败）。
+on:
+  push:
+    paths:
+      - "crates/**"
+      - ".github/workflows/fork-win-cli.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-win-cli:
+    name: build win-x64 CLI
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - name: Build CLI
+        shell: bash
+        run: cargo build -p wb-switch-server --release --locked
+
+      - name: Smoke test
+        shell: bash
+        run: ./target/release/wb-switch.exe version
+
+      - name: Upload binary
+        uses: actions/upload-artifact@v4
+        with:
+          name: wb-switch-win32-x64
+          path: target/release/wb-switch.exe
+          if-no-files-found: error
+          retention-days: 30
