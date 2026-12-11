@@ -1,0 +1,72 @@
+name: fork-win-app
+
+# 本 fork 专属：产出 Windows 桌面版（与上游 Release 同形态：可直接替换
+# AppData\Local\workbuddy-switch\wb-switch-rust.exe）。
+#
+# 与上游 build.yml 的差异只有两处，都是为了脱离 fork 不具备的 secrets：
+#   1. tauri.conf.json 的 createUpdaterArtifacts 置为 false —— 不生成 updater
+#      签名产物，因此不需要 TAURI_SIGNING_PRIVATE_KEY；
+#   2. 不发 Release、不 publish npm、不签名 NSIS。
+# 代价：本机构的桌面版没有自动更新，升级需重新下载替换（对你的用途无影响）。
+on:
+  push:
+    paths:
+      - "src-tauri/**"
+      - "crates/**"
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - ".github/workflows/fork-win-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-win-desktop:
+    name: build win-x64 desktop
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install frontend deps
+        shell: bash
+        run: npm ci
+
+      # tauri.conf.json 的 beforeBuildCommand 是 npm run build:desktop
+      # （含 prepare-agent-companion + tsc + vite），因此这里不再单独跑前端构建。
+      - name: Build desktop app
+        shell: bash
+        env:
+          AGENT_COMPANION_TARGET: x86_64-pc-windows-msvc
+        run: npm run tauri -- build --bundles nsis
+
+      - name: Collect artifacts
+        shell: bash
+        run: |
+          mkdir -p dist-out
+          echo "== bundle =="
+          find target/release/bundle -type f 2>/dev/null | sort || true
+          # 主程序：productName = workbuddy-switch；Cargo 包名为 wb-switch-rust，
+          # 两者都兜底，避免上游改名导致取不到文件。
+          for name in workbuddy-switch.exe wb-switch-rust.exe; do
+            if [ -f "target/release/$name" ]; then cp "target/release/$name" dist-out/; fi
+          done
+          find target/release/bundle/nsis -maxdepth 1 -name "*.exe" -exec cp {} dist-out/ \; 2>/dev/null || true
+          echo "== collected =="
+          ls -la dist-out
+          test -n "$(ls -A dist-out)"
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: workbuddy-switch-win-desktop
+          path: dist-out/**
+          if-no-files-found: error
+          retention-days: 30
