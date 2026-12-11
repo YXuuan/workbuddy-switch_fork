@@ -29,11 +29,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # 必须显式清空 rustflags：该 action 默认给 RUSTFLAGS 加 -D warnings，会把
+      # vendor/agent-companion 快照的 dead_code 告警升级成编译错误（上游 build.yml
+      # 同样设 rustflags: ""）。自有代码的告警由 test.yml 的 lint job 把关。
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          rustflags: ""
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+
+      - name: Cache cargo
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-desktop-${{ hashFiles('**/Cargo.lock') }}
 
       - name: Install frontend deps
         shell: bash
