@@ -46,7 +46,12 @@ pub fn profiles_dir() -> PathBuf {
 
 /// 某账号的个性化配置存档路径。
 pub fn profile_path(uid: &str) -> PathBuf {
-    profiles_dir().join(format!("{}.json", profile_file_stem(uid)))
+    profiles_dir().join(profile_file_name(uid))
+}
+
+/// 存档文件名：`user-<uid>.json`，与账号库同目录、一眼可辨归属。
+fn profile_file_name(uid: &str) -> String {
+    format!("user-{}.json", profile_file_stem(uid))
 }
 
 /// [`profiles_dir`] 的可测实现：显式传入工具存储根。
@@ -142,7 +147,7 @@ pub fn stash_at(config_path: &Path, store_root: &Path, uid: &str) -> Result<Opti
             SECTION
         ));
     }
-    let path = profiles_dir_at(store_root).join(format!("{}.json", profile_file_stem(uid)));
+    let path = profiles_dir_at(store_root).join(profile_file_name(uid));
     write_json(&path, &section)?;
     Ok(Some(section))
 }
@@ -163,10 +168,7 @@ pub struct ApplyOutcome {
 /// 目标账号没有存档时移除该段。配置文件不存在且无需写入时返回结果但不创建文件。
 pub fn apply_at(config_path: &Path, store_root: &Path, uid: &str) -> Result<ApplyOutcome, String> {
     let uid = require_uid(uid)?;
-    let profile = read_json(&profiles_dir_at(store_root).join(format!(
-        "{}.json",
-        profile_file_stem(uid)
-    )))?;
+    let profile = read_json(&profiles_dir_at(store_root).join(profile_file_name(uid)))?;
 
     let plan = match profile {
         None => None,
