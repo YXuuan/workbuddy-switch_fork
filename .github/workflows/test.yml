@@ -23,8 +23,10 @@ jobs:
       # 三平台结果一次跑齐：任一平台失败不阻塞其余平台出结果。
       fail-fast: false
       matrix:
+        # 本 fork 只产出 Windows 产物：去掉 macos-14（在免费额度下长期排队被取消，
+        # 只留下 cancelled 噪音，且无对应产物需求）。ubuntu 保留——clippy 的 linux cfg
+        # 分支与 fmt 门禁在它上面才展开，是唯一的静态检查来源。
         os:
-          - macos-14
           - ubuntu-latest
           - windows-latest
     steps:
